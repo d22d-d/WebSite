@@ -1,0 +1,184 @@
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model User {
+  id              String    @id @default(cuid())
+  email           String    @unique
+  passwordHash    String
+  displayName     String
+  avatarUrl       String?
+  bio             String?
+  role            String    @default("USER") // USER | ADMIN
+  status          String    @default("ACTIVE") // ACTIVE | SUSPENDED
+  emailVerifiedAt DateTime?
+  phone           String?
+  payoutPhone     String?
+  payoutOperator  String?   // MTN | ORANGE
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  videos          Video[]
+  orders          Order[]
+  purchases       Purchase[]
+  wallet          Wallet?
+  transactions    WalletTransaction[]
+  payouts         Payout[]
+  reviews         Review[]
+  reports         Report[]
+  watchProgress   WatchProgress[]
+}
+
+model Category {
+  id          String   @id @default(cuid())
+  name        String
+  slug        String   @unique
+  icon        String?
+  description String?
+  videos      Video[]
+}
+
+model Video {
+  id               String          @id @default(cuid())
+  sellerId         String
+  seller           User            @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+  categoryId       String
+  category         Category        @relation(fields: [categoryId], references: [id])
+  title            String
+  description      String
+  tags             String          @default("[]")
+  language         String          @default("fr")
+  priceXaf         Int
+  durationSeconds  Int             @default(0)
+  thumbnailUrl     String?
+  status           String          @default("DRAFT") // DRAFT | PROCESSING | PENDING_REVIEW | PUBLISHED | REJECTED | UNPUBLISHED
+  rejectionReason  String?
+  sourceKey        String?
+  hlsPrefix        String?
+  previewHlsPrefix String?
+  publishedAt      DateTime?
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+
+  orders           Order[]
+  purchases        Purchase[]
+  reviews          Review[]
+  reports          Report[]
+  watchProgress    WatchProgress[]
+}
+
+model Order {
+  id                String    @id @default(cuid())
+  buyerId           String
+  buyer             User      @relation(fields: [buyerId], references: [id], onDelete: Cascade)
+  videoId           String
+  video             Video     @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  amountXaf         Int
+  commissionXaf     Int
+  sellerAmountXaf   Int
+  status            String    @default("PENDING") // PENDING | PAID | FAILED | CANCELLED | REFUNDED
+  provider          String    // MTN_MOMO | ORANGE_MONEY
+  providerReference String?   @unique
+  payerPhone        String
+  createdAt         DateTime  @default(now())
+  paidAt            DateTime?
+
+  purchases         Purchase[]
+}
+
+model Purchase {
+  id        String   @id @default(cuid())
+  buyerId   String
+  buyer     User     @relation(fields: [buyerId], references: [id], onDelete: Cascade)
+  videoId   String
+  video     Video    @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  orderId   String
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([buyerId, videoId])
+}
+
+model Wallet {
+  id           String   @id @default(cuid())
+  userId       String   @unique
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  availableXaf Int      @default(0)
+  pendingXaf   Int      @default(0)
+  updatedAt    DateTime @updatedAt
+}
+
+model WalletTransaction {
+  id          String    @id @default(cuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type        String    // SALE | RELEASE | PAYOUT | REFUND | ADJUSTMENT
+  amountXaf   Int       // signed amount
+  orderId     String?
+  payoutId    String?
+  availableAt DateTime?
+  createdAt   DateTime  @default(now())
+}
+
+model Payout {
+  id                String    @id @default(cuid())
+  sellerId          String
+  seller            User      @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+  amountXaf         Int
+  phone             String
+  operator          String    // MTN | ORANGE
+  status            String    @default("REQUESTED") // REQUESTED | PROCESSING | PAID | FAILED | REJECTED
+  providerReference String?
+  createdAt         DateTime  @default(now())
+  processedAt       DateTime?
+}
+
+model Review {
+  id        String   @id @default(cuid())
+  videoId   String
+  video     Video    @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  buyerId   String
+  buyer     User     @relation(fields: [buyerId], references: [id], onDelete: Cascade)
+  rating    Int      // 1 to 5
+  comment   String
+  createdAt DateTime @default(now())
+
+  @@unique([videoId, buyerId])
+}
+
+model Report {
+  id          String   @id @default(cuid())
+  videoId     String
+  video       Video    @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  reporterId  String
+  reporter    User     @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+  reason      String
+  status      String   @default("PENDING") // PENDING | RESOLVED | DISMISSED
+  createdAt   DateTime @default(now())
+}
+
+model WatchProgress {
+  id              String   @id @default(cuid())
+  userId          String
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  videoId         String
+  video           Video    @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  positionSeconds Int      @default(0)
+  updatedAt       DateTime @updatedAt
+
+  @@unique([userId, videoId])
+}
+
+model PlatformSetting {
+  id                String   @id @default("default")
+  commissionPercent Int      @default(15)
+  minPayoutXaf      Int      @default(5000)
+  minPriceXaf       Int      @default(500)
+  holdDays          Int      @default(7)
+  updatedAt         DateTime @updatedAt
+}

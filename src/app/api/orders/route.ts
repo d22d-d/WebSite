@@ -74,9 +74,24 @@ export async function POST(request: Request) {
       },
     });
 
-    // App base URL for callback
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
-    const callbackUrl = `${appUrl}/orders/confirmation?orderId=${order.id}`;
+    // App base URL for callback (supports Vercel production/preview domains automatically)
+    const configuredAppUrl = process.env.NEXT_PUBLIC_APP_URL;
+    const forwardedHost = request.headers.get("x-forwarded-host") || request.headers.get("host");
+    const forwardedProto = request.headers.get("x-forwarded-proto") || "https";
+    const requestOrigin = forwardedHost ? `${forwardedProto}://${forwardedHost}` : null;
+    const vercelUrl = process.env.VERCEL_PROJECT_PRODUCTION_URL
+      ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+      : process.env.VERCEL_URL
+      ? `https://${process.env.VERCEL_URL}`
+      : null;
+
+    const isLocalConfigured = configuredAppUrl?.includes("localhost");
+    const appUrl =
+      (configuredAppUrl && !(process.env.VERCEL && isLocalConfigured) ? configuredAppUrl : null) ||
+      requestOrigin ||
+      vercelUrl ||
+      "http://localhost:3000";
+    const callbackUrl = `${appUrl.replace(/\/$/, "")}/orders/confirmation?orderId=${order.id}`;
 
     // Select channel
     const channel = operatorCode === "ORANGE_MONEY" ? "cm.orange" : "cm.mtn";

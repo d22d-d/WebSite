@@ -6,6 +6,13 @@ export async function POST(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  if (process.env.NODE_ENV === "production") {
+    return NextResponse.json(
+      { error: "Endpoint désactivé en production." },
+      { status: 403 }
+    );
+  }
+
   try {
     const { id: orderId } = await params;
     const session = await getCurrentUser();

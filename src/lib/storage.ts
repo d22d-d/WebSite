@@ -15,6 +15,12 @@ export async function saveFileLocally(
   file: File,
   subfolder: "videos" | "thumbnails"
 ): Promise<UploadResult> {
+  if (process.env.VERCEL === "1") {
+    throw new Error(
+      "Le stockage sur disque local n'est pas disponible sur Vercel (système de fichiers en lecture seule). Utilisez le mode « Lien externe (HLS / MP4 / Image URL) » ou configurez un stockage cloud."
+    );
+  }
+
   const bytes = await file.arrayBuffer();
   const buffer = Buffer.from(bytes);
 
